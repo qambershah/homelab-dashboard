@@ -1,0 +1,79 @@
+# Homelab Dashboard
+
+A small status page for a home network: two Pi-hole DNS servers, a WireGuard VPN (wg-easy), Plex, and the host's own health checks, on one screen that updates itself.
+
+Built with ASP.NET Core and Blazor (interactive server rendering) on .NET 10, packaged as a hardened container.
+
+## What it shows
+
+| Card | Source | Credentials |
+|------|--------|-------------|
+| DNS: each resolver | Real DNS queries: does it answer, how fast, does it block a known ad domain | none |
+| Pi-hole statistics | v6 REST API (`/api/auth` then `/api/stats/summary`), v5 `api.php?summaryRaw` | Pi-hole app password (optional) |
+| VPN | wg-easy `/metrics/json`: clients, last handshake, traffic | wg-easy metrics token (optional) |
+| Plex | `/identity`: up, version, claimed | none |
+| Host checks | Latest output of `homelab-check.sh`, written to a file by cron | none (reads a file) |
+
+There's also `GET /api/status` (the whole snapshot as JSON) and `GET /healthz` (the app itself).
+
+## Design
+
+```mermaid
+flowchart LR
+  subgraph Host["Ubuntu host"]
+    cron["cron: homelab-report.sh"] -->|writes| file[("state/homelab-check.txt")]
+    subgraph App["homelab-dashboard container (read-only, non-root)"]
+      sched["ProbeScheduler (BackgroundService)"] --> probes["IProbe x N"]
+      probes --> store["StatusStore (immutable snapshots + history)"]
+      store --> ui["Blazor page (push updates)"]
+      store --> api["/api/status, /healthz"]
+    end
+    file -.read-only mount.-> probes
+  end
+  probes -->|DNS| ph1["Pi-hole v6 (Docker)"]
+  probes -->|DNS + HTTP| ph2["Pi-hole v5 (Raspberry Pi)"]
+  probes -->|HTTP| wg["wg-easy"]
+  probes -->|HTTP| plex["Plex"]
+```
+
+Decisions worth knowing:
+
+- **One probe per service, configured, not coded.** Adding a third Pi-hole is a JSON change. Each probe has its own timeout, and an exception becomes a red card instead of stopping the loop, so one broken service can't hide the others.
+- **Immutable snapshots.** The scheduler publishes a new `StatusSnapshot` each cycle; Blazor circuits and the API read it without locks and never see half an update. History (for sparklines and the "% OK recently" figure) is kept in memory only, so there's no database to run.
+- **Least privilege.** The VPN card uses wg-easy's read-only metrics token, not the admin login. Host checks that need SSH keys or root (Pi SD card errors, ufw, swap) stay in the existing shell script on the host; the container only reads its output file. The container runs non-root on a chiseled image with a read-only filesystem, no capabilities and `no-new-privileges`.
+- **Pi-hole sessions are reused.** v6 limits concurrent API sessions, so the probe keeps its session id until shortly before it expires and logs in again only on a 401.
+- **Liveness ≠ health.** `/healthz` reports whether the dashboard runs, not whether the homelab is healthy, so Docker never restarts the dashboard because a Pi-hole is down.
+- **Host networking.** ufw blocks container subnets from services on the host (Plex), so the container shares the host network and ufw limits port 8090 to the LAN and VPN.
+
+## Run locally
+
+```sh
+dotnet test
+cd src/HomelabDashboard.Web
+ASPNETCORE_ENVIRONMENT=Development dotnet run
+```
+
+In Development the app reads `deploy/homelab.json` (copy it from `deploy/homelab.example.json`). Set `Homelab__HostReport__Path` to a report file to see the host card.
+
+## Deploy on the homelab host
+
+1. Site config: `cp deploy/homelab.example.json deploy/homelab.json` and set your own addresses (this file is not committed).
+   Optional secrets: `cp deploy/.env.example deploy/.env` and fill in the Pi-hole app password and the wg-easy metrics token.
+2. `sudo bash deploy/install.sh` (opens port 8090 to the LAN and VPN in ufw, builds and starts the container).
+3. Host checks every 5 minutes, as your normal user:
+   `(crontab -l 2>/dev/null; echo "*/5 * * * * $HOME/homelab-dashboard/scripts/homelab-report.sh") | crontab -`
+4. Open `http://<host address>:8090`.
+
+## Project layout
+
+```
+src/HomelabDashboard.Core   probes, options, scheduler, store (no UI)
+src/HomelabDashboard.Web    Blazor page, JSON API, health check
+tests/                      xUnit tests with fake HTTP, DNS and clock
+deploy/                     compose file, site config, install script
+scripts/homelab-report.sh   cron job that feeds the host card
+```
+
+## License
+
+MIT

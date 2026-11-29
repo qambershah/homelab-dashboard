@@ -1,0 +1,74 @@
+@using HomelabDashboard.Web.Components.Pages
+
+<article class="card @Home.StateClass(Result.State)">
+    <header>
+        <span class="pill @Home.StateClass(Result.State)">@Label(Result.State)</span>
+        <h3>@Result.Title</h3>
+    </header>
+    <p class="summary">@Result.Summary</p>
+
+    @if (Result.Metrics.Count > 0)
+    {
+        <dl class="metrics">
+            @foreach (var metric in Result.Metrics)
+            {
+                <div><dt>@metric.Label</dt><dd>@metric.Value</dd></div>
+            }
+        </dl>
+    }
+
+    @if (Result.Items.Count > 0)
+    {
+        <ul class="items">
+            @foreach (var item in Result.Items.Take(MaxItems))
+            {
+                <li>
+                    <span class="dot small @Home.StateClass(item.State)" aria-label="@Label(item.State)"></span>
+                    <span class="item-label">@item.Label</span>
+                    @if (!string.IsNullOrEmpty(item.Detail))
+                    {
+                        <span class="muted"> · @item.Detail</span>
+                    }
+                </li>
+            }
+            @if (Result.Items.Count > MaxItems)
+            {
+                <li class="muted">+@(Result.Items.Count - MaxItems) more</li>
+            }
+        </ul>
+    }
+
+    @if (Result.State != HealthState.NotConfigured && History.Count > 1)
+    {
+        <footer>
+            <Sparkline Points="History" />
+            <span class="muted">@Uptime · @Format.Ms(Result.Duration.TotalMilliseconds)</span>
+        </footer>
+    }
+</article>
+
+@code {
+    private const int MaxItems = 8;
+
+    [Parameter, EditorRequired] public ProbeResult Result { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<HistoryPoint> History { get; set; } = [];
+
+    private string Uptime
+    {
+        get
+        {
+            var ok = History.Count(p => p.State == HealthState.Ok);
+            return $"{Format.Percent(100.0 * ok / History.Count)} OK recently";
+        }
+    }
+
+    internal static string Label(HealthState state) => state switch
+    {
+        HealthState.Ok => "OK",
+        HealthState.Warn => "Warning",
+        HealthState.Fail => "Down",
+        HealthState.NotConfigured => "Not set up",
+        _ => "Info",
+    };
+}

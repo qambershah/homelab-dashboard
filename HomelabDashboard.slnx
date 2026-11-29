@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HomelabDashboard.Core/HomelabDashboard.Core.csproj" />
+    <Project Path="src/HomelabDashboard.Web/HomelabDashboard.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HomelabDashboard.Tests/HomelabDashboard.Tests.csproj" />
+  </Folder>
+</Solution>

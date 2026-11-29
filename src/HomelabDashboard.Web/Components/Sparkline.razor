@@ -1,0 +1,32 @@
+@* Response time over recent checks. Failed checks are drawn as red ticks on the baseline. *@
+<svg class="sparkline" viewBox="0 0 @Width @Height" preserveAspectRatio="none" role="img"
+     aria-label="Response time over the last @Points.Count checks">
+    <polyline points="@Line" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+    @for (var i = 0; i < Points.Count; i++)
+    {
+        if (Points[i].State == HealthState.Fail)
+        {
+            <rect x="@X(i).ToString(Inv)" y="@(Height - 4)" width="2" height="4" class="fail-tick" />
+        }
+    }
+</svg>
+
+@code {
+    private const double Width = 120;
+    private const double Height = 28;
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    [Parameter, EditorRequired] public IReadOnlyList<HistoryPoint> Points { get; set; } = [];
+
+    private double X(int i) => Points.Count <= 1 ? 0 : i * (Width - 2) / (Points.Count - 1);
+
+    private string Line
+    {
+        get
+        {
+            var max = Math.Max(1, Points.Max(p => p.DurationMs));
+            return string.Join(' ', Points.Select((p, i) =>
+                string.Create(Inv, $"{X(i):0.#},{Height - 2 - (p.DurationMs / max) * (Height - 6):0.#}")));
+        }
+    }
+}

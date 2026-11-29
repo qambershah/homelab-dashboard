@@ -1,0 +1,17 @@
+{
+  "AllowedHosts": "192.168.1.10;127.0.0.1;localhost",
+  "Homelab": {
+    "RefreshSeconds": 30,
+    "DnsServers": [
+      { "Name": "Ubuntu Pi-hole", "Address": "192.168.1.10" },
+      { "Name": "Raspberry Pi Pi-hole", "Address": "192.168.1.20" }
+    ],
+    "Piholes": [
+      { "Name": "Ubuntu", "BaseUrl": "http://192.168.1.10:8080", "ApiVersion": "V6" },
+      { "Name": "Raspberry Pi", "BaseUrl": "http://192.168.1.20", "ApiVersion": "V5" }
+    ],
+    "WgEasy": { "BaseUrl": "http://192.168.1.10:51821" },
+    "Plex": { "BaseUrl": "http://192.168.1.10:32400" },
+    "HostReport": { "Path": "/data/homelab-check.txt", "MaxAgeMinutes": 25 }
+  }
+}

@@ -1,0 +1,131 @@
+@page "/"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject StatusStore Store
+@inject ProbeScheduler Scheduler
+@inject TimeProvider Time
+
+<PageTitle>@TitleText</PageTitle>
+
+<header class="topbar">
+    <div class="brand">
+        <span class="dot @StateClass(_snapshot.Overall)" aria-hidden="true"></span>
+        <h1>Homelab</h1>
+    </div>
+    <div class="topbar-right">
+        <span class="muted">
+            @(_snapshot.Results.Count == 0 ? "Running first checks…" : $"Updated {Format.Ago(Time.GetUtcNow() - _snapshot.GeneratedAt)}")
+        </span>
+        <button class="refresh" @onclick="RefreshAsync" disabled="@_refreshing">
+            @(_refreshing ? "Checking…" : "Refresh")
+        </button>
+    </div>
+</header>
+
+<section class="banner @StateClass(_snapshot.Overall)" role="status" aria-live="polite">
+    <strong>@OverallText</strong>
+    @if (_snapshot.Results.Count > 0)
+    {
+        <span>@CountText</span>
+    }
+</section>
+
+<main>
+    @foreach (var group in _snapshot.Results.GroupBy(r => r.Category).OrderBy(g => CategoryOrder(g.Key)))
+    {
+        <section class="group">
+            <h2>@group.Key</h2>
+            <div class="grid">
+                @foreach (var result in group)
+                {
+                    <StatusCard Result="result"
+                                History="@(_snapshot.History.TryGetValue(result.Id, out var h) ? h : Array.Empty<HistoryPoint>())" />
+                }
+            </div>
+        </section>
+    }
+</main>
+
+<footer class="muted">
+    Checks every @Options.Value.RefreshSeconds s · <a href="api/status">JSON</a>
+</footer>
+
+@code {
+    [Inject] private Microsoft.Extensions.Options.IOptions<HomelabOptions> Options { get; set; } = default!;
+
+    private StatusSnapshot _snapshot = StatusSnapshot.Empty;
+    private bool _refreshing;
+    private Timer? _clock;
+
+    protected override void OnInitialized()
+    {
+        _snapshot = Store.Current;
+        Store.Changed += OnChanged;
+        // Re-render every 15 s so "Updated 2 min ago" stays honest between probe cycles.
+        _clock = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(15));
+    }
+
+    private void OnChanged(StatusSnapshot snapshot)
+    {
+        _snapshot = snapshot;
+        // Raised on the scheduler's thread: hop onto this circuit's dispatcher.
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshAsync()
+    {
+        _refreshing = true;
+        try
+        {
+            await Scheduler.RunOnceAsync(CancellationToken.None, skipIfBusy: true);
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+    }
+
+    private string OverallText => _snapshot.Results.Count == 0
+        ? "Waiting for the first checks"
+        : _snapshot.Overall switch
+        {
+            HealthState.Ok => "All systems normal",
+            HealthState.Warn => "Something needs attention",
+            HealthState.Fail => "Something is down",
+            _ => "Status unknown",
+        };
+
+    private string CountText
+    {
+        get
+        {
+            var configured = _snapshot.Results.Count(r => r.State != HealthState.NotConfigured);
+            var ok = _snapshot.Results.Count(r => r.State == HealthState.Ok);
+            return $"{ok} of {configured} services OK";
+        }
+    }
+
+    private string TitleText => _snapshot.Overall switch
+    {
+        HealthState.Fail => "⛔ Homelab",
+        HealthState.Warn => "⚠ Homelab",
+        _ => "Homelab",
+    };
+
+    private static int CategoryOrder(string category) => category switch
+    {
+        "DNS" => 0,
+        "Network" => 1,
+        "Media" => 2,
+        "Host" => 3,
+        _ => 9,
+    };
+
+    internal static string StateClass(HealthState state) => state.ToString().ToLowerInvariant();
+
+    public void Dispose()
+    {
+        Store.Changed -= OnChanged;
+        _clock?.Dispose();
+    }
+}

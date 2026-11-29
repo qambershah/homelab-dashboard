@@ -1,0 +1,30 @@
+services:
+  dashboard:
+    build: ..
+    image: homelab-dashboard:local
+    container_name: homelab-dashboard
+    restart: unless-stopped
+    # Host network: the app must reach Plex and Pi-hole on this machine's LAN address, and ufw
+    # blocks container subnets from host services. ufw then limits who can open port 8090 (see install.sh).
+    network_mode: host
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8090"
+      DATAPROTECTION_KEYS_PATH: /keys
+    env_file:
+      - path: .env          # secrets, not in git: see .env.example
+        required: false
+    volumes:
+      - ./homelab.json:/config/homelab.json:ro
+      - ${HOMELAB_STATE:?set HOMELAB_STATE in deploy/.env}:/data:ro
+      - dashboard-keys:/keys   # Blazor connection keys survive restarts
+    read_only: true
+    tmpfs: [/tmp]          # ASP.NET Core writes temp files; everything else stays read-only
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+volumes:
+  dashboard-keys:
