@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#1d2b4f"/>
+  <!-- house -->
+  <path d="M256 96 L416 228 L388 228 L388 400 L124 400 L124 228 L96 228 Z" fill="none" stroke="#ffffff" stroke-width="28" stroke-linejoin="round"/>
+  <!-- health pulse -->
+  <polyline points="150,318 214,318 238,266 270,362 296,300 362,300" fill="none" stroke="#4cc38a" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
