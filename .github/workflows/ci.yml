@@ -30,3 +30,52 @@ jobs:
           curl -fsS http://localhost:8090/healthz
           curl -fsS http://localhost:8090/metrics > metrics.txt
           grep -q '^homelab_up 1' metrics.txt
+  # Infra changes (Dockerfile, .dockerignore, deploy/compose.yaml) need a human approval before the
+  # homelab host deploys them. This job pauses on the "homelab-infra" environment (required reviewer),
+  # so you approve from the GitHub app. App-only pushes skip it. The homelab host trusts a successful
+  # check-run named "approve-infra": never add another job with that name, or repository_dispatch /
+  # workflow_dispatch / workflow_run triggers to this workflow.
+  infra-changes:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      infra: ${{ steps.diff.outputs.infra }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: diff
+        env: { BEFORE: "${{ github.event.before }}" }
+        run: |
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --no-renames --name-only "$BEFORE" HEAD)
+          else
+            files=$(git ls-tree -r --name-only HEAD)   # new branch or force-push: treat as infra if present
+          fi
+          if grep -qE '^(Dockerfile[^/]*|\.dockerignore|deploy/compose\.ya?ml)$' <<< "$files"; then
+            echo "infra=true" >> "$GITHUB_OUTPUT"; echo "Infra files changed:"; grep -E '^(Dockerfile[^/]*|\.dockerignore|deploy/compose\.ya?ml)$' <<< "$files"
+          else
+            echo "infra=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Show what you are approving (run summary)
+        if: steps.diff.outputs.infra == 'true'
+        env: { BEFORE: "${{ github.event.before }}" }
+        run: |
+          # Approval covers the FULL infra files at this commit (what the host will run), not just this push's diff.
+          {
+            echo "## Infra files at ${GITHUB_SHA::7} (approve only if all of this is OK)"
+            git ls-tree -r --name-only HEAD | grep -E '^(Dockerfile[^/]*|\.dockerignore|deploy/compose\.ya?ml)$' |
+              while IFS= read -r f; do echo "### $f"; echo '````'; cat -- "$f"; echo '````'; done
+            if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              echo "## Changes in this push"; echo '````diff'
+              git diff --no-renames "$BEFORE" HEAD -- 'Dockerfile*' .dockerignore deploy/compose.yaml deploy/compose.yml
+              echo '````'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  approve-infra:
+    needs: [build-test, infra-changes]
+    if: needs.infra-changes.outputs.infra == 'true'
+    runs-on: ubuntu-latest
+    environment: homelab-infra
+    steps:
+      - run: echo "Infra deploy of ${{ github.sha }} approved"
