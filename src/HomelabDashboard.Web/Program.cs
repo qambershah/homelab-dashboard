@@ -65,6 +65,7 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 app.MapStatusApi();
+app.MapMetrics();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 app.Run();

@@ -27,6 +27,10 @@ public static class ServiceCollectionExtensions
             .Validate(o => string.IsNullOrWhiteSpace(o.Ntfy.DashboardUrl) || IsWebUrl(o.Ntfy.DashboardUrl),
                 "Ntfy DashboardUrl must be an http(s) URL")
             .Validate(o => o.Ntfy.ConfirmAfterChecks is >= 1 and <= 20, "Ntfy ConfirmAfterChecks must be 1-20")
+            .Validate(o => o.DnsServers.Select(d => Slug.From(d.Name)).Distinct().Count() == o.DnsServers.Count,
+                "DNS server names must be unique (they become probe ids)")
+            .Validate(o => o.Piholes.Select(p => Slug.From(p.Name)).Distinct().Count() == o.Piholes.Count,
+                "Pi-hole names must be unique (they become probe ids)")
             .ValidateOnStart();
 
         services.AddHttpClient(PiholeProbe.HttpClientName, client =>

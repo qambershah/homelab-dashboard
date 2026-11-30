@@ -16,4 +16,7 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="HomelabDashboard.Tests" />
+  </ItemGroup>
 </Project>

@@ -16,7 +16,7 @@ Built with ASP.NET Core and Blazor (interactive server rendering) on .NET 10, pa
 
 Optional **phone alerts** through [ntfy](https://ntfy.sh): a push when a card turns red or yellow and again when it recovers.
 
-There's also `GET /api/status` (the whole snapshot as JSON) and `GET /healthz` (the app itself).
+There's also `GET /api/status` (the whole snapshot as JSON), `GET /metrics` (Prometheus text format: state and probe duration per service) and `GET /healthz` (the app itself).
 
 ## Design
 
