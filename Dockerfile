@@ -1,4 +1,4 @@
-# Infra file: on the homelab host, changes here are held by the auto-deploy until approved locally (sudo homelab-deploy approve).
+# Infra file: on the homelab host, changes here are held until approved (GitHub "homelab-infra" environment, or sudo homelab-deploy approve).
 # Build
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
