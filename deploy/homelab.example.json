@@ -12,6 +12,7 @@
     ],
     "WgEasy": { "BaseUrl": "http://192.168.1.10:51821" },
     "Plex": { "BaseUrl": "http://192.168.1.10:32400" },
-    "HostReport": { "Path": "/data/homelab-check.txt", "MaxAgeMinutes": 25 }
+    "HostReport": { "Path": "/data/homelab-check.txt", "MaxAgeMinutes": 25 },
+    "Ntfy": { "DashboardUrl": "http://192.168.1.10:8090" }
   }
 }

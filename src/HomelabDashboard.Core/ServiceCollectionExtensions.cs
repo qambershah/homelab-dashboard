@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using HomelabDashboard.Core.Probes;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,12 +20,25 @@ public static class ServiceCollectionExtensions
             .ValidateDataAnnotations()
             .Validate(o => o.Piholes.All(p => string.IsNullOrWhiteSpace(p.BaseUrl) || Uri.TryCreate(p.BaseUrl, UriKind.Absolute, out _)),
                 "A Pi-hole BaseUrl must be an absolute URL")
+            .Validate(o => string.IsNullOrWhiteSpace(o.Ntfy.Topic) || IsWebUrl(o.Ntfy.Url),
+                "Ntfy Url must be an http(s) URL")
+            .Validate(o => string.IsNullOrWhiteSpace(o.Ntfy.Topic) || Regex.IsMatch(o.Ntfy.Topic, "^[-_A-Za-z0-9]{1,64}$"),
+                "Ntfy Topic must be 1-64 characters of A-Z a-z 0-9 - _")
+            .Validate(o => string.IsNullOrWhiteSpace(o.Ntfy.DashboardUrl) || IsWebUrl(o.Ntfy.DashboardUrl),
+                "Ntfy DashboardUrl must be an http(s) URL")
+            .Validate(o => o.Ntfy.ConfirmAfterChecks is >= 1 and <= 20, "Ntfy ConfirmAfterChecks must be 1-20")
             .ValidateOnStart();
 
         services.AddHttpClient(PiholeProbe.HttpClientName, client =>
         {
             // The scheduler's per-probe timeout is the real limit; this only stops a stuck socket.
             client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("homelab-dashboard/1.0");
+        });
+
+        services.AddHttpClient(AlertNotifier.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
             client.DefaultRequestHeaders.UserAgent.ParseAdd("homelab-dashboard/1.0");
         });
 
@@ -75,6 +89,17 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<ProbeScheduler>();
         services.AddHostedService(sp => sp.GetRequiredService<ProbeScheduler>());
+
+        services.AddSingleton(sp => new AlertNotifier(
+            sp.GetRequiredService<StatusStore>(),
+            sp.GetRequiredService<IOptions<HomelabOptions>>().Value.Ntfy,
+            sp.GetRequiredService<IHttpClientFactory>(),
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<AlertNotifier>>(),
+            TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<HomelabOptions>>().Value.RefreshSeconds / 2.0)));
+        services.AddHostedService(sp => sp.GetRequiredService<AlertNotifier>());
         return services;
     }
+
+    private static bool IsWebUrl(string? value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
 }

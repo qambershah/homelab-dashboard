@@ -14,6 +14,8 @@ Built with ASP.NET Core and Blazor (interactive server rendering) on .NET 10, pa
 | Plex | `/identity`: up, version, claimed | none |
 | Host checks | Latest output of `homelab-check.sh`, written to a file by cron | none (reads a file) |
 
+Optional **phone alerts** through [ntfy](https://ntfy.sh): a push when a card turns red or yellow and again when it recovers.
+
 There's also `GET /api/status` (the whole snapshot as JSON) and `GET /healthz` (the app itself).
 
 ## Design
@@ -27,6 +29,7 @@ flowchart LR
       probes --> store["StatusStore (immutable snapshots + history)"]
       store --> ui["Blazor page (push updates)"]
       store --> api["/api/status, /healthz"]
+      store --> alerts["AlertNotifier"]
     end
     file -.read-only mount.-> probes
   end
@@ -34,6 +37,7 @@ flowchart LR
   probes -->|DNS + HTTP| ph2["Pi-hole v5 (Raspberry Pi)"]
   probes -->|HTTP| wg["wg-easy"]
   probes -->|HTTP| plex["Plex"]
+  alerts -->|HTTPS| ntfy["ntfy -> phone"]
 ```
 
 Decisions worth knowing:
@@ -43,6 +47,7 @@ Decisions worth knowing:
 - **Least privilege.** The VPN card uses wg-easy's read-only metrics token, not the admin login. Host checks that need SSH keys or root (Pi SD card errors, ufw, swap) stay in the existing shell script on the host; the container only reads its output file. The container runs non-root on a chiseled image with a read-only filesystem, no capabilities and `no-new-privileges`.
 - **Pi-hole sessions are reused.** v6 limits concurrent API sessions, so the probe keeps its session id until shortly before it expires and logs in again only on a 401.
 - **Liveness ≠ health.** `/healthz` reports whether the dashboard runs, not whether the homelab is healthy, so Docker never restarts the dashboard because a Pi-hole is down.
+- **Alerts on confirmed changes only.** A new state must last 2 checks (1 minute) before a push goes out, so a slow DNS answer or a container restart doesn't wake anyone up. Starting the dashboard is silent for green and yellow cards (no repeat of known warnings after every redeploy), but still reports anything red. Changes from one cycle go out as one notification. Snapshots are queued off the scheduler's thread, so a slow ntfy server never delays probing. Limit: if the whole internet link or both DNS servers are down, the push can't leave either; it's retried twice, then logged.
 - **Host networking.** ufw blocks container subnets from services on the host (Plex), so the container shares the host network and ufw limits port 8090 to the LAN and VPN.
 
 ## Run locally
@@ -63,6 +68,7 @@ In Development the app reads `deploy/homelab.json` (copy it from `deploy/homelab
 3. Host checks every 5 minutes, as your normal user:
    `(crontab -l 2>/dev/null; echo "*/5 * * * * $HOME/homelab-dashboard/scripts/homelab-report.sh") | crontab -`
 4. Open `http://<host address>:8090`.
+5. Optional phone alerts: install the ntfy app, subscribe to a long random topic (`openssl rand -hex 16`), put it in `deploy/.env` as `Homelab__Ntfy__Topic`, set `Ntfy.DashboardUrl` in `homelab.json` so tapping the alert opens the page, and rebuild. On the public ntfy.sh server, anyone who knows the topic can read it: keep it secret.
 
 ## Project layout
 

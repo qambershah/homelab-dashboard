@@ -38,6 +38,8 @@ public sealed class HomelabOptions
     public PlexOptions Plex { get; set; } = new();
 
     public HostReportOptions HostReport { get; set; } = new();
+
+    public NtfyOptions Ntfy { get; set; } = new();
 }
 
 public sealed class DnsServerOptions
@@ -102,4 +104,26 @@ public sealed class HostReportOptions
     /// <summary>A report older than this is shown as stale (the cron job has probably stopped).</summary>
     [Range(1, 1440)]
     public int MaxAgeMinutes { get; set; } = 25;
+}
+
+public sealed class NtfyOptions
+{
+    /// <summary>The ntfy server. The public one works; a self-hosted one is fine too.</summary>
+    public string Url { get; set; } = "https://ntfy.sh";
+
+    /// <summary>
+    /// The topic to publish to. Empty turns alerts off. On the public server anyone who knows the
+    /// topic can read it, so treat it like a password: long and random, set in deploy/.env.
+    /// </summary>
+    public string? Topic { get; set; }
+
+    /// <summary>Access token, only needed for a protected topic or self-hosted server.</summary>
+    public string? Token { get; set; }
+
+    /// <summary>Opened when the notification is tapped, e.g. http://192.168.1.10:8090.</summary>
+    public string? DashboardUrl { get; set; }
+
+    /// <summary>Consecutive checks a new state must last before it is sent (2 x 30 s = 1 minute).</summary>
+    [Range(1, 20)]
+    public int ConfirmAfterChecks { get; set; } = 2;
 }
