@@ -40,13 +40,15 @@ flowchart LR
   alerts -->|HTTPS| ntfy["ntfy -> phone"]
 ```
 
+The reasoning, the alternatives considered (Uptime Kuma, Prometheus + Grafana), the DNS incident that led to this project and a failover test are in [docs/design.md](docs/design.md).
+
 Decisions worth knowing:
 
 - **One probe per service, configured, not coded.** Adding a third Pi-hole is a JSON change. Each probe has its own timeout, and an exception becomes a red card instead of stopping the loop, so one broken service can't hide the others.
 - **Immutable snapshots.** The scheduler publishes a new `StatusSnapshot` each cycle; Blazor circuits and the API read it without locks and never see half an update. History (for sparklines and the "% OK recently" figure) is kept in memory only, so there's no database to run.
 - **Least privilege.** The VPN card uses wg-easy's read-only metrics token, not the admin login. Host checks that need SSH keys or root (Pi SD card errors, ufw, swap) stay in the existing shell script on the host; the container only reads its output file. The container runs non-root on a chiseled image with a read-only filesystem, no capabilities and `no-new-privileges`.
 - **Pi-hole sessions are reused.** v6 limits concurrent API sessions, so the probe keeps its session id until shortly before it expires and logs in again only on a 401.
-- **Liveness ≠ health.** `/healthz` reports whether the dashboard runs, not whether the homelab is healthy, so Docker never restarts the dashboard because a Pi-hole is down.
+- **Liveness ≠ health.** `/healthz` reports whether the dashboard runs, not whether the homelab is healthy, so a Pi-hole outage never marks the dashboard itself unhealthy.
 - **Alerts on confirmed changes only.** A new state must last 2 checks (1 minute) before a push goes out, so a slow DNS answer or a container restart doesn't wake anyone up. Starting the dashboard is silent for green and yellow cards (no repeat of known warnings after every redeploy), but still reports anything red. Changes from one cycle go out as one notification. Snapshots are queued off the scheduler's thread, so a slow ntfy server never delays probing. Limit: if the whole internet link or both DNS servers are down, the push can't leave either; it's retried twice, then logged.
 - **Host networking.** ufw blocks container subnets from services on the host (Plex), so the container shares the host network and ufw limits port 8090 to the LAN and VPN.
 

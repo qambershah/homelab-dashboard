@@ -7,7 +7,7 @@ public static class StatusApi
     /// <summary>
     /// GET /api/status: the full snapshot as JSON, for scripts and other tools.
     /// GET /healthz: liveness of this app only (200 once the first probe cycle has finished), so a
-    /// broken Pi-hole never makes Docker restart the dashboard that is reporting it.
+    /// broken Pi-hole never marks the dashboard that is reporting it as unhealthy.
     /// </summary>
     public static IEndpointRouteBuilder MapStatusApi(this IEndpointRouteBuilder app)
     {
