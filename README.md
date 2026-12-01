@@ -82,6 +82,14 @@ deploy/                     compose file, site config, install script
 scripts/homelab-report.sh   cron job that feeds the host card
 ```
 
+## How this was built
+
+I built this with AI coding agents. Here's who did what:
+
+- **Me:** the requirements (what to monitor, what counts as healthy, when a problem is worth a phone alert), and the architecture and security decisions, with the agents proposing options. Those decisions include least-privilege credentials (wg-easy's read-only metrics token, and a Pi-hole app password used only for read calls), a non-root read-only container, root-level host checks kept out of the container, LAN- and VPN-only exposure, and a manual approval step before infrastructure changes deploy.
+- **Agents (Claude Code):** wrote most of the code, tests and docs from that brief. Most commits they worked on carry a `Co-Authored-By` trailer.
+- **Review:** before each push from an agent session, a separate agent (Claude Opus) reviewed the change adversarially for bugs, security problems and leaked private details. Its findings were fixed before the push. CI then builds the app, runs the tests and smoke-tests the container.
+
 ## License
 
 MIT
