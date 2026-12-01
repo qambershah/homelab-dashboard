@@ -90,6 +90,8 @@ I built this with AI coding agents. Here's who did what:
 - **Agents (Claude Code):** wrote most of the code, tests and docs from that brief. Most commits they worked on carry a `Co-Authored-By` trailer.
 - **Review:** before each push from an agent session, a separate agent (Claude Opus) reviewed the change adversarially for bugs, security problems and leaked private details. Its findings were fixed before the push. CI then builds the app, runs the tests and smoke-tests the container.
 
+The risks this design defends against, and the ones it accepts on purpose, are in [docs/threat-model.md](docs/threat-model.md).
+
 ## License
 
 MIT
