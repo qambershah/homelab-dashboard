@@ -7,6 +7,11 @@
     </header>
     <p class="summary">@Result.Summary</p>
 
+    @if (SafeLink is { } link)
+    {
+        <p class="card-link"><a href="@link" target="_blank" rel="noopener noreferrer">Open @link ↗</a></p>
+    }
+
     @if (Result.Metrics.Count > 0)
     {
         <dl class="metrics">
@@ -53,6 +58,9 @@
     [Parameter, EditorRequired] public ProbeResult Result { get; set; } = default!;
 
     [Parameter] public IReadOnlyList<HistoryPoint> History { get; set; } = [];
+
+    private string? SafeLink =>
+        Uri.TryCreate(Result.Link, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? uri.ToString() : null;
 
     private string Uptime
     {

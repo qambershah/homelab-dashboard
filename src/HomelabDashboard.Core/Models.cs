@@ -26,16 +26,18 @@ public sealed record ProbeResult(
     IReadOnlyList<Metric> Metrics,
     IReadOnlyList<ProbeItem> Items,
     DateTimeOffset CheckedAt,
-    TimeSpan Duration)
+    TimeSpan Duration,
+    string? Link = null)
 {
     public static ProbeResult Create(
         IProbe probe,
         HealthState state,
         string summary,
         IReadOnlyList<Metric>? metrics = null,
-        IReadOnlyList<ProbeItem>? items = null) =>
+        IReadOnlyList<ProbeItem>? items = null,
+        string? link = null) =>
         new(probe.Id, probe.Title, probe.Category, state, summary,
-            metrics ?? [], items ?? [], default, default);
+            metrics ?? [], items ?? [], default, default, link);
 }
 
 /// <summary>One point of history used for the latency sparkline and uptime figure.</summary>

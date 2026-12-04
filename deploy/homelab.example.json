@@ -12,6 +12,7 @@
     ],
     "WgEasy": { "BaseUrl": "http://192.168.1.10:51821" },
     "Plex": { "BaseUrl": "http://192.168.1.10:32400" },
+    "WebApps": [ { "Name": "My app", "Url": "http://192.168.1.10:4173", "LinkUrl": "", "HealthPath": "/", "ExpectText": "" } ],
     "HostReport": { "Path": "/data/homelab-check.txt", "MaxAgeMinutes": 25 },
     "Ntfy": { "DashboardUrl": "http://192.168.1.10:8090" }
   }

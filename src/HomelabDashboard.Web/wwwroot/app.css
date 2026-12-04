@@ -41,6 +41,8 @@ h3 { font-size: 1rem; margin: 0; }
 .card.fail { border-left-color: var(--fail); } .card.notconfigured { border-left-color: var(--off); opacity: .85; }
 .card header { display: flex; align-items: center; gap: 8px; }
 .summary { margin: 0; }
+.card-link { margin: .35rem 0 0; font-size: .85rem; }
+.card-link a { color: inherit; text-decoration: underline; word-break: break-all; }
 
 .pill { font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--info-bg); color: var(--info); }
 .pill.ok { background: var(--ok-bg); color: var(--ok); } .pill.warn { background: var(--warn-bg); color: var(--warn); }

@@ -37,6 +37,9 @@ public sealed class HomelabOptions
 
     public PlexOptions Plex { get; set; } = new();
 
+    /// <summary>Any other web app on the network; each becomes a card with a health check and a clickable link.</summary>
+    public List<WebAppOptions> WebApps { get; set; } = [];
+
     public HostReportOptions HostReport { get; set; } = new();
 
     public NtfyOptions Ntfy { get; set; } = new();
@@ -126,4 +129,26 @@ public sealed class NtfyOptions
     /// <summary>Consecutive checks a new state must last before it is sent (2 x 30 s = 1 minute).</summary>
     [Range(1, 20)]
     public int ConfirmAfterChecks { get; set; } = 2;
+}
+
+public sealed class WebAppOptions
+{
+    [Required]
+    public string Name { get; set; } = "";
+
+    /// <summary>Address the dashboard itself uses for the health check, e.g. http://192.168.1.103:4173.</summary>
+    [Required]
+    public string Url { get; set; } = "";
+
+    /// <summary>Address people click on, if different from <see cref="Url"/> (e.g. a Tailscale name). Defaults to Url.</summary>
+    public string? LinkUrl { get; set; }
+
+    /// <summary>Path requested for the health check.</summary>
+    public string HealthPath { get; set; } = "/";
+
+    /// <summary>If set, the response body must contain this text, otherwise the card shows a warning.</summary>
+    public string? ExpectText { get; set; }
+
+    /// <summary>Card group on the dashboard.</summary>
+    public string Category { get; set; } = "Apps";
 }

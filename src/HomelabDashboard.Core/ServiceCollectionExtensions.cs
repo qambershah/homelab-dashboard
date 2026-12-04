@@ -31,6 +31,10 @@ public static class ServiceCollectionExtensions
                 "DNS server names must be unique (they become probe ids)")
             .Validate(o => o.Piholes.Select(p => Slug.From(p.Name)).Distinct().Count() == o.Piholes.Count,
                 "Pi-hole names must be unique (they become probe ids)")
+            .Validate(o => o.WebApps.All(a => IsWebUrl(a.Url) && (string.IsNullOrWhiteSpace(a.LinkUrl) || IsWebUrl(a.LinkUrl))),
+                "A web app Url and LinkUrl must be http(s) URLs")
+            .Validate(o => o.WebApps.Select(a => Slug.From(a.Name)).Distinct().Count() == o.WebApps.Count,
+                "Web app names must be unique (they become probe ids)")
             .ValidateOnStart();
 
         services.AddHttpClient(PiholeProbe.HttpClientName, client =>
@@ -78,6 +82,14 @@ public static class ServiceCollectionExtensions
                 sp.GetRequiredService<IOptions<HomelabOptions>>().Value.Piholes[index],
                 sp.GetRequiredService<IHttpClientFactory>(),
                 sp.GetRequiredService<TimeProvider>()));
+        }
+
+        for (var i = 0; i < snapshot.WebApps.Count; i++)
+        {
+            var index = i;
+            services.AddSingleton<IProbe>(sp => new WebAppProbe(
+                sp.GetRequiredService<IOptions<HomelabOptions>>().Value.WebApps[index],
+                sp.GetRequiredService<IHttpClientFactory>()));
         }
 
         services.AddSingleton<IProbe>(sp => new WgEasyProbe(
